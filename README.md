@@ -59,9 +59,6 @@ The project was developed from scratch in **2024/25** for the *Multimedia Conten
   <a href="preview/demo.mp4">Click here to watch/download the video demo »</a>
 </div>
 
-> [!NOTE]
-> The project was revised after the course. Colour detection now uses hue, similarity search was completed, and automated tests were added.
-
 ### Built With
 
 * ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
