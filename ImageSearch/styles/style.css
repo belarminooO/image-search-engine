@@ -1,3 +1,35 @@
+body {
+    background-color: #f4f8fb;
+}
+
 #canvas {
-    border: 1px solid black;
+    border-radius: 10px;
+    background-color: #fff;
+    box-shadow: 0 8px 8px rgba(0, 0, 0, 0.1);
+}
+
+.btn.color {
+    width: 44px;
+    height: 34px;
+    border: 1px solid #ccc;
+}
+
+.btn.color.selected {
+    outline: 3px solid #0d6efd;
+    z-index: 1;
+}
+
+.example {
+    max-width: 640px;
+    margin-top: 20px;
+}
+
+#status {
+    margin-top: 20px;
+    font-weight: bold;
+}
+
+/* As cores passam para a linha de baixo em ecras pequenos */
+#tools .btn-group {
+    flex-wrap: wrap;
 }

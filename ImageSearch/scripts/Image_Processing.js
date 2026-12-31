@@ -25,9 +25,6 @@ class Picture {
         this.original_w = this.imgobj.width; // Stores the original width of the image
         this.original_h = this.imgobj.height; // Stores the original height of the image
         this.category = cat; // Category for organizational or filtering purposes
-        this.hist = []; // Histogram data for color analysis
-        this.color_moments = []; // Color moments data for advanced image processing
-        this.manhattanDist = []; // Stores Manhattan distance data for image comparisons
     }
 
     /**
@@ -35,93 +32,20 @@ class Picture {
      * @param {HTMLCanvasElement} cnv - The canvas element to draw on.
      */
     draw(cnv) {
-        const ctx = cnv.getContext("2d"); // Get the drawing context of the canvas
+        const ctx = cnv.getContext("2d");
+        const search = cnv.dataset.search; // Pesquisa a que esta imagem pertence
 
-        // Define the drawing function
         const draw = () => {
-            ctx.drawImage(this.imgobj, this.posx, this.posy, this.w, this.h);
+            // Se entretanto houve outra pesquisa, a imagem ja nao deve ser desenhada
+            if (cnv.dataset.search === search) {
+                ctx.drawImage(this.imgobj, this.posx, this.posy, this.w, this.h);
+            }
         };
 
-        // Check if the image is already loaded
         if (this.imgobj.complete) {
-            console.log("Draw >> N Time"); // Log repeated drawing attempts
             draw();
         } else {
-            console.log("Draw >> First Time"); // Log the first drawing attempt
-            this.imgobj.addEventListener('load', draw); // Wait for the image to load before drawing
-        }
-    }
-
-    /**
-     * Performs computations on the image and updates related data structures.
-     * @param {HTMLCanvasElement} cnv - Canvas for processing the image.
-     * @param {ColorHistogram} histcol - Instance of ColorHistogram for histogram calculations.
-     * @param {ColorMoments} colorMom - Instance of ColorMoments for moment calculations.
-     * @param {Event} eventP - Event to dispatch after computations are complete.
-     */
-    computation(cnv, histcol, colorMom, eventP) {
-        const ctx = cnv.getContext("2d");
-
-        // Define the computation logic
-        const compute = () => {
-            // Draw the full-size image on the canvas for pixel access
-            ctx.drawImage(this.imgobj, 0, 0, this.imgobj.width, this.imgobj.height);
-
-            // Extract image pixel data
-            const pixels = ctx.getImageData(0, 0, this.imgobj.width, this.imgobj.height);
-
-            // Calculate histogram data using the provided ColorHistogram instance
-            this.hist = histcol.countPixels(pixels);
-          //  console.log("Histogram: ", this.hist);
-
-            // Debugging: Display histogram data on the canvas
-            this.displayHistogram(cnv, this.hist, histcol.redColor, histcol.greenColor, histcol.blueColor);
-
-            // TODO: Uncomment and complete color moments calculation
-            // this.color_moments = colorMom.moments(pixels);
-
-            // Dispatch the provided event to signal completion
-            dispatchEvent(eventP);
-            //console.log(`Disparando evento: ${eventP.type}`);
-        };
-
-        // Check if the image is already loaded
-        if (this.imgobj.complete) {
-            console.log("Computation >> N Time");
-            compute();
-        } else {
-            console.log("Computation >> First Time");
-            this.imgobj.addEventListener('load', compute);
-        }
-
-        // TODO: Complete this method as per requirements
-        console.log("fim");
-    }
-
-    
-    /**
-     * Displays the histogram data on the canvas.
-     * @param {HTMLCanvasElement} cnv - Canvas for displaying histogram data.
-     * @param {number[]} hist - Histogram data array.
-     * @param {number[]} redColor - Array of red color components.
-     * @param {number[]} greenColor - Array of green color components.
-     * @param {number[]} blueColor - Array of blue color components.
-     */
-    displayHistogram(cnv, hist, redColor, greenColor, blueColor) {
-        const ctx = cnv.getContext("2d", { willReadFrequently: true });
-        const text_y = 390; // Y-coordinate for text display
-        const rect_y = 400; // Y-coordinate for color rectangles
-        const hor_space = 80; // Horizontal space between elements
-
-        // Display each color and corresponding pixel count
-        ctx.font = "12px Arial";
-        for (let c = 0; c < redColor.length; c++) {
-            ctx.fillStyle = `rgb(${redColor[c]}, ${greenColor[c]}, ${blueColor[c]})`;
-            ctx.fillRect(c * hor_space, rect_y, 50, 50); // Draw color rectangle
-            if (c === 8) {
-                ctx.fillStyle = "black"; // Use black for contrast
-            }
-            ctx.fillText(hist[c], c * hor_space, text_y); // Display pixel count
+            this.imgobj.addEventListener("load", draw);
         }
     }
 
@@ -149,78 +73,44 @@ class Picture {
             my <= this.posy + this.h
         );
     }
-
-    getHist() {
-        if (!this.hist || this.hist.length === 0) {
-            console.warn("Histograma ainda não calculado.");
-            return null;
-        }
-        return this.hist;
-    }
-    
 }
 
+/**
+ * Gives a color name to an RGB color, using the hue instead of the RGB distance.
+ * With the RGB distance, dark blues such as #326496 were classified as gray.
+ */
+class ColorClassifier {
+    /**
+     * @param {string} hex - The color in the #RRGGBB format.
+     * @returns {string} The name of the color, equal to the value of the color buttons.
+     */
+    classify(hex) {
+        const [h, s, v] = new ColorMoments().rgbToHsv(...this.hexToRGB(hex));
+        const hue = h * 360;
 
-class ColorHistogram {
-    /**
-     * Creates a new ColorHistogram instance.
-     * @param {number[]} redColor - Array of red channel values.
-     * @param {number[]} greenColor - Array of green channel values.
-     * @param {number[]} blueColor - Array of blue channel values.
-     */
-    constructor(redColor, greenColor, blueColor) {
-      this.redColor = redColor; // Red channel data
-      this.greenColor = greenColor; // Green channel data
-      this.blueColor = blueColor; // Blue channel data
-      this.limiar1 = 160; // Threshold for total difference
-      this.limiar2 = 70; // Threshold for individual channel difference
-      this.hist = Array(12).fill(0); // Initialize histogram
+        if (v < 0.2) return "black";
+        if (s < 0.15) return v > 0.85 ? "white" : "gray";
+
+        if (hue < 15 || hue >= 345) return s < 0.5 && v > 0.7 ? "pink" : "red";
+        if (hue < 45) return v < 0.65 ? "brown" : "orange"; // Castanho e um laranja escuro
+        if (hue < 70) return "yellow";
+        if (hue < 165) return "green";
+        if (hue < 195) return "teal";
+        if (hue < 255) return "blue";
+        if (hue < 290) return "purple";
+        return "pink";
     }
-  
+
     /**
-     * Counts the number of pixels corresponding to defined color categories.
-     * @param {ImageData} pixels - Image data containing the color information for the image.
-     * @returns {number[]} - Histogram data representing pixel proportions for each color category.
+     * @param {string} hex - The color in the #RRGGBB format.
+     * @returns {number[]} An array [R, G, B].
      */
-    countPixels(pixels) {
-      const allColors = this.redColor.length; // Number of predefined colors
-      const allPixels = pixels.data.length; // Total pixel data (RGBA array)
-      const histo = Array(12).fill(0); // Initialize histogram
-  
-      // Loop through every pixel in the image
-      for (let i = 0; i < allPixels; i += 4) {
-        const pxr = pixels.data[i]; // Red channel
-        const pxg = pixels.data[i + 1]; // Green channel
-        const pxb = pixels.data[i + 2]; // Blue channel
-  
-        // Compare each pixel to predefined color categories
-        for (let j = 0; j < allColors; j++) {
-          const difr = Math.abs(this.redColor[j] - pxr);
-          const difg = Math.abs(this.greenColor[j] - pxg);
-          const difb = Math.abs(this.blueColor[j] - pxb);
-          const diftotal = difr + difg + difb;
-  
-          // Check if pixel falls within thresholds for this color
-          if (
-            diftotal < this.limiar1 &&
-            difr < this.limiar2 &&
-            difg < this.limiar2 &&
-            difb < this.limiar2
-          ) {
-            histo[j]++;
-          }
-        }
-      }
-  
-      // Normalize histogram values to proportions
-      for (let u = 0; u < histo.length; u++) {
-        histo[u] = histo[u] / (allPixels / 4); // Divide by number of pixels
-      }
-  
-      return histo; // Return normalized histogram
+    hexToRGB(hex) {
+        const value = parseInt(hex.slice(1), 16);
+
+        return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
     }
-  }
-  
+}
 
 
 // Represents a ColorMoments object for computing statistical color descriptors
@@ -272,51 +162,40 @@ class ColorMoments {
     }
 
     /**
-     * Calculates statistical moments (mean, variance, skewness) for color data in image regions.
+     * Calculates the mean and the standard deviation of each RGB channel in a 3x3 grid.
      * @param {ImageData} imageData - Image data containing pixel color information.
-     * @returns {number[]} - Array of color moment descriptors for the image.
+     * @returns {number[]} - 54 values: 9 blocks x 3 channels x (mean, standard deviation).
      */
     moments(imageData) {
         const wBlock = Math.floor(imageData.width / this.h_block);
         const hBlock = Math.floor(imageData.height / this.v_block);
+        const descriptor = [];
 
-        const descriptor = []; // Placeholder for storing the calculated moments
+        for (let row = 0; row < this.v_block; row++) {
+            for (let col = 0; col < this.h_block; col++) {
+                for (let channel = 0; channel < 3; channel++) {
+                    let sum = 0;
+                    let squares = 0;
 
-        // Implement logic for dividing the image into blocks and calculating moments.
-        for (let i = 0; i < this.h_block; i++) {
-            for (let j = 0; j < this.v_block; j++) {
-                const blockPixels = []; // Store pixel data for the current block
-                for (let x = 0; x < wBlock; x++) {
-                    for (let y = 0; y < hBlock; y++) {
-                        const index = ((i * hBlock + y) * imageData.width + (j * wBlock + x)) * 4;
-                        blockPixels.push([imageData.data[index], imageData.data[index + 1], imageData.data[index + 2]]);
+                    for (let y = row * hBlock; y < (row + 1) * hBlock; y++) {
+                        for (let x = col * wBlock; x < (col + 1) * wBlock; x++) {
+                            const value = imageData.data[(y * imageData.width + x) * 4 + channel];
+
+                            sum += value;
+                            squares += value * value;
+                        }
                     }
+
+                    const mean = sum / (wBlock * hBlock);
+                    const variance = squares / (wBlock * hBlock) - mean * mean;
+
+                    descriptor.push(mean, Math.sqrt(Math.max(0, variance)));
                 }
-                // Calculate mean for the block
-                const mean = blockPixels.reduce((acc, pixel) => {
-                    acc[0] += pixel[0];
-                    acc[1] += pixel[1];
-                    acc[2] += pixel[2];
-                    return acc;
-                }, [0, 0, 0]).map(v => v / blockPixels.length);
-                descriptor.push(mean); // Store the mean for this block
             }
         }
 
-        return descriptor; // Return the array of descriptors
+        return descriptor;
     }
 }
 
-export { Picture, ColorHistogram, ColorMoments }
-
-
-
-
-
-
-
-
-
-
-
-
+export { Picture, ColorClassifier, ColorMoments };

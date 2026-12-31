@@ -1,177 +1,107 @@
 /**
  * @fileoverview Main entry point of the ISearchEngine application.
- * This script initializes the application with a specified database
- * and a canvas element from the DOM, and it provides a global reference
- * to the ISearchEngine instance for debugging purposes.
+ * Connects the page (search box, color buttons, example image) to the search engine.
  */
-
 import { ISearchEngine } from "./ISearchEngine.js";
 
-// Global variable to hold the application instance
-let app = null;
+const app = new ISearchEngine("database.json", "descriptors.json");
+const clickSound = new Audio("Click.mp3");
 
-/**
- * Main function to initialize the ISearchEngine application.
- * 
- * @function main
- */
-function main() {
-    // Get the canvas element from the DOM by its ID
-    const canvas = document.getElementById("canvas");
+const canvas = document.getElementById("canvas");
+const searchSpace = document.getElementById("searchSpace");
+const statusText = document.getElementById("status");
+const colorButtons = document.querySelectorAll(".btn.color");
 
-    // Create an instance of ISearchEngine with a reference to the database file
-    app = new ISearchEngine("database.json");
-
-    /**
-     * Exposing the application instance globally for debugging purposes.
-     * 
-     * WARNING: Avoid exposing sensitive objects or data globally in production
-     * environments as it can pose security risks.
-     */
-    window.app = app;
-
-    // Initialize the ISearchEngine application with the canvas element
-    app.init(canvas).then(() => {
-        // Log a success message once the initialization process is complete
-        console.log("ISearchEngine Database Initialized...");
-        // TODO: Add further application logic or UI updates here if required.
-    }).catch(error => {
-        // Handle potential errors during the initialization process
-        console.error("Error initializing ISearchEngine:", error);
-    });
-
-    
+let selectedColor = null;
 
 
-    const clickSound = new Audio('Click.mp3');
-
-    // // Seleciona todos os botões de cor
-    // const colorButtons = document.querySelectorAll('.btn.color');
-
-    // // Adiciona um listener de evento de clique a cada botão de cor
-    // colorButtons.forEach(button => {
-    //     button.addEventListener('click', () => {
-    //         clickSound.currentTime = 0; // Reinicia o som
-    //         clickSound.play(); // Reproduz o som
-    //     });
-    // });
-
-    // Seleciona o botão de busca
-    const searchButton = document.getElementById('searchButton');
-
-    // Adiciona um listener de evento de clique ao botão de busca
-    searchButton.addEventListener('click', () => {
-        clickSound.currentTime = 0; // Reinicia o som
-        clickSound.play(); // Reproduz o som
-    });
-
-
-
-
-
-
-
-    // const galleryButton = document.getElementById('galleryButton');
-
-    // galleryButton.addEventListener('click', () => {
-    //     console.error("Entrou");
-    //     clickSound.currentTime = 0;
-    //     clickSound.play();
-    // });
-
-    // const questyButton = document.getElementById('questyButton');
-
-    // questyButton.addEventListener('click', () => {
-    //     console.error("Entrou");
-    //     clickSound.currentTime = 0;
-    //     clickSound.play();
-    // });
-
-    // const statsyButton = document.getElementById('statsyButton');
-
-    // statsyButton.addEventListener('click', () => {
-    //     console.log("Entrou");
-    //     clickSound.currentTime = 0;
-    //     clickSound.play();
-    // });
-
-    // const ImportExportyButton = document.getElementById('ImportExportyButton');
-    
-    // ImportExportyButton.addEventListener('click', () => {
-    //     console.log("Entrou");
-    //     clickSound.currentTime = 0;
-    //     clickSound.play();
-    // });
-
-    
-
-
-
-
-
-
-
-    // let red = document.getElementById("color-red");
-
-    // red.addEventListener("click", function() {
-    //     // Obtendo o valor do input de busca
-    //     let redValue = document.getElementById("color-red").value;
-    
-    //     // Chamando a função app.searchKeywords com os parâmetros corretos
-    //     app.searchColor(document.getElementById("searchSpace").value, redValue);
-    // });
-    // const colorButtons = document.querySelectorAll('.btn.color');
-
-    // // Adiciona um listener de evento de clique a cada botão de cor
-    // colorButtons.forEach(button => {
-    //     button.addEventListener('click', () => {
-    //         clickSound.currentTime = 0; // Reinicia o som
-    //         clickSound.play(); // Reproduz o som
-            
-    //         // Obtendo o valor do botão clicado
-    //         let colorValue = button.value;
-
-    //         // Chamando a função app.searchColor com os parâmetros corretos
-    //         // app.searchColor(document.getElementById("searchSpace").value, colorValue);
-    //     app.searchColor(colorValue);
-    //     });
-    
-        
-    // });
-
-    const colorButtons = document.querySelectorAll('.btn.color');
-    colorButtons.forEach(button => {
-        button.addEventListener('click', () => {
-            clickSound.currentTime = 0;
-            clickSound.play();
-    
-            let colorValue = button.value;
-            console.log("===================");
-            console.log(colorValue);
-            console.log("===================");
-            app.searchColor(colorValue);
-        });
-    });
-    
-
-
-
-
-
-
-
-
-    let search_button = document.getElementById("searchButton");
-
-    search_button.addEventListener("click", function() {
-        // Obtendo o valor do input de busca
-        let searchValue = document.getElementById("searchSpace").value;
-    
-        // Chamando a função app.searchKeywords com os parâmetros corretos
-        app.searchKeywords(searchValue, canvas);
-    });
-    
+function playClick() {
+    clickSound.currentTime = 0;
+    clickSound.play().catch(() => {}); // O browser pode bloquear o som antes do primeiro clique
 }
 
-// Invoke the main function to start the application
+function showStatus(description) {
+    if (app.total === 0) {
+        statusText.textContent = `No images found for ${description}.`;
+    } else {
+        statusText.textContent = `Showing ${app.allpictures.stuff.length} of ${app.total} images for ${description}.`;
+    }
+}
+
+function selectColor(color) {
+    selectedColor = color;
+    colorButtons.forEach((button) => {
+        button.classList.toggle("selected", button.value === color);
+        button.setAttribute("aria-pressed", button.value === color);
+    });
+}
+
+function search() {
+    const category = searchSpace.value.trim();
+    const description = [selectedColor, category].filter(Boolean).join(" + ") || "all categories";
+
+    app.searchKeywords(category, selectedColor);
+    showStatus(`"${description}"`);
+}
+
+function searchByExample(src) {
+    const img = new Image();
+
+    img.onload = () => {
+        selectColor(null);
+        searchSpace.value = "";
+        app.searchISimilarity(app.describeImage(img));
+        statusText.textContent = `Showing the ${app.allpictures.stuff.length} images most similar to the example.`;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    img.onerror = () => {
+        statusText.textContent = "The selected file is not a valid image.";
+    };
+    img.src = src;
+}
+
+
+function main() {
+    document.querySelector("#tools form").addEventListener("submit", (ev) => {
+        ev.preventDefault(); // Enter pesquisa sem recarregar a pagina
+        playClick();
+        search();
+    });
+
+    colorButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+            playClick();
+            // Um segundo clique na mesma cor remove o filtro
+            selectColor(button.value === selectedColor ? null : button.value);
+            search();
+        });
+    });
+
+    document.getElementById("imageExample").addEventListener("change", (ev) => {
+        const file = ev.target.files[0];
+
+        if (file) {
+            searchByExample(URL.createObjectURL(file));
+            ev.target.value = "";
+        }
+    });
+
+    // Clicar num resultado procura imagens parecidas
+    canvas.addEventListener("click", (ev) => {
+        const picture = app.pictureAt(ev.offsetX, ev.offsetY);
+
+        if (picture) {
+            playClick();
+            searchByExample(picture.impath);
+        }
+    });
+    canvas.addEventListener("mousemove", (ev) => {
+        canvas.style.cursor = app.pictureAt(ev.offsetX, ev.offsetY) ? "pointer" : "default";
+    });
+
+    window.addEventListener("resize", () => app.gridView(canvas));
+
+    app.init(canvas).then(search);
+}
+
 main();

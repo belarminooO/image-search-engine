@@ -1,197 +1,112 @@
 const tableBody = document.querySelector("table tbody");
 
-let idCounter = 0;
+// Colunas da tabela, pela mesma ordem do cabecalho em results.html
+const columns = [
+    "age", "gender", "internetUsage",
+    "browser1", "browser2", "browser3",
+    "knowsImageSites", "imageSiteResponse",
+    "task1", "task2", "task3", "comparison",
+    "susResponses", "susScore",
+    "slider1", "slider2", "slider3", "slider4"
+];
+
 
 function loadLocalStorageData() {
+    const responses = readResponses(localStorage);
+
     tableBody.innerHTML = "";
 
-    let idCounter = 1; // Inicializar o contador dentro da função
+    responses.forEach((response, index) => {
+        const row = document.createElement("tr");
+        const id = document.createElement("th");
 
-    Object.keys(localStorage).forEach((key) => {
-        // Ignorar chaves irrelevantes
-        if (key.includes("colorDatabase")) {
-            return; // Ignorar esta chave
-        }
+        id.scope = "row";
+        id.textContent = index + 1;
+        row.appendChild(id);
 
-        const data = localStorage.getItem(key);
+        columns.forEach((column) => {
+            const cell = document.createElement("td");
+            // textContent em vez de innerHTML: as respostas sao texto escrito pelo utilizador
+            cell.textContent = response[column] ?? "N/A";
+            row.appendChild(cell);
+        });
 
-        try {
-            const parsedData = JSON.parse(data);
-
-            // Criar uma linha na tabela
-            const row = document.createElement("tr");
-            row.innerHTML = `
-                <th scope="row">${idCounter++}</th> <!-- Incrementar aqui -->
-                <td>${parsedData.age || "N/A"}</td>
-                <td>${parsedData.gender || "N/A"}</td>
-                <td>${parsedData.internetUsage || "N/A"}</td>
-                <td>${parsedData.browser1 || "N/A"}</td> 
-                <td>${parsedData.browser2 || "N/A"}</td>     
-                <td>${parsedData.browser3 || "N/A"}</td>     
-                <td>${parsedData.knowsImageSites || "N/A"}</td>     
-                <td>${parsedData.imageSiteResponse || "N/A"}</td>     
-                <td>${parsedData.task1 || "N/A"}</td>
-                <td>${parsedData.task2 || "N/A"}</td>
-                <td>${parsedData.task3 || "N/A"}</td>
-                <td>${parsedData.task4 || "N/A"}</td> 
-                <td>${parsedData.comparison || "N/A"}</td>
-                <td>${parsedData.susResponses || "N/A"}</td>
-                <td>${parsedData.slider1 || "N/A"}</td>     
-                <td>${parsedData.slider2 || "N/A"}</td>     
-                <td>${parsedData.slider3 || "N/A"}</td>  
-                <td>${parsedData.slider4 || "N/A"}</td>     
-            `;
-            if (!parsedData.slider4) {
-                console.warn(`Slider4 ausente na entrada:`, parsedData);
-            }
-            tableBody.appendChild(row); // Adicionar a linha à tabela
-        } catch (error) {
-            console.error(`Erro ao analisar os dados da chave ${key}:`, error);
-        }
+        tableBody.appendChild(row);
     });
+
+    return responses;
 }
 
 
-document.addEventListener("DOMContentLoaded", loadLocalStorageData);
+function showSummary(responses) {
+    const average = averageSus(responses);
+
+    document.getElementById("totalResponses").textContent = responses.length;
+    document.getElementById("averageSus").textContent = average === null ? "-" : average.toFixed(1);
+    document.getElementById("noResponses").hidden = responses.length > 0;
+    document.getElementById("resultsContent").hidden = responses.length === 0;
+}
 
 
+function createDoughnutChart(responses) {
+    const total = countBy(responses, "gender");
 
-
-
-
-
-
-
-function createDoughnutChart() {
-    const labels = [];
-    const dataValues = [];
-
-
-    document.querySelectorAll("table tbody tr").forEach((row) => {
-        const gender = row.cells[2].textContent;
-        if (gender !== "N/A") {
-            const index = labels.indexOf(gender);
-            if (index === -1) {
-                labels.push(gender); 
-                dataValues.push(1); 
-            } else {
-                dataValues[index] += 1; 
-            }
-        }
-    });
-
-    const data = {
-        labels: labels,
-        datasets: [{
-            label: 'Distribuição por Gênero',
-            data: dataValues,
-            backgroundColor: ['#FF6384', '#36A2EB', '#FFCE56'], 
-        }],
-    };
-
-    const config = {
-        type: 'doughnut',
-        data: data,
+    new Chart(document.getElementById("myChart"), {
+        type: "doughnut",
+        data: {
+            labels: Object.keys(total),
+            datasets: [{
+                label: "Distribuição por género",
+                data: Object.values(total),
+                backgroundColor: ["#FF6384", "#36A2EB", "#FFCE56", "#4BC0C0"],
+            }],
+        },
         options: {
             responsive: true,
+            maintainAspectRatio: false,
             plugins: {
-                legend: {
-                    position: 'top',
-                },
-                title: {
-                    display: true,
-                    text: 'Distribuição de Gênero no Questionário'
-                }
+                legend: { position: "top" },
+                title: { display: true, text: "Distribuição de género no questionário" }
             }
         },
-    };
-
-    const ctx = document.getElementById('myChart').getContext('2d');
-    new Chart(ctx, config);
+    });
 }
 
-document.addEventListener('DOMContentLoaded', function () {
-    loadLocalStorageData();
-    createDoughnutChart();  
-});
 
-
-
-
-
-
-
-
-
-
-function createSusResponsesChart() {
-    const labels = [];
-    const dataValues = [];
-    const backgroundColors = []; 
-
-
-    const colors = ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40'];
-
-    document.querySelectorAll("table tbody tr").forEach((row, index) => {
-        const susResponses = row.cells[14].textContent; 
-        if (susResponses !== "N/A") {
-            const responses = susResponses.split(',');
-            responses.forEach((response, responseIndex) => {
-                labels.push(`User ${index + 1} - Q${responseIndex + 1}`); 
-                dataValues.push(parseFloat(response.trim())); 
-                backgroundColors.push(colors[index % colors.length]); 
-            });
-        }
-    });
-
-
-    const data = {
-        labels: labels,
-        datasets: [{
-            label: 'SUS Responses',
-            data: dataValues,
-            backgroundColor: backgroundColors, 
-            borderColor: backgroundColors,
-            borderWidth: 1,
-        }],
-    };
-
-    const config = {
-        type: 'bar',
-        data: data,
+function createSusResponsesChart(responses) {
+    new Chart(document.getElementById("myChart2"), {
+        type: "bar",
+        data: {
+            labels: responses.map((response, index) => `User ${index + 1}`),
+            datasets: [{
+                label: "SUS score",
+                data: responses.map((response) => response.susScore),
+                backgroundColor: "#36A2EB",
+            }],
+        },
         options: {
             responsive: true,
+            maintainAspectRatio: false,
             plugins: {
-                legend: {
-                    display: false,
-                },
-                title: {
-                    display: true,
-                    text: 'System Usability Scale Responses'
-                }
+                legend: { display: false },
+                title: { display: true, text: "System Usability Scale (0 a 100) por utilizador" }
             },
             scales: {
-                y: {
-                    beginAtZero: true,
-                    title: {
-                        display: true,
-                        text: 'SUS Score'
-                    }
-                },
-                x: {
-                    title: {
-                        display: true,
-                        text: 'Responses'
-                    },
-                    ticks: {
-                        maxRotation: 90,
-                        minRotation: 45
-                    }
-                }
+                y: { min: 0, max: 100, title: { display: true, text: "SUS score" } }
             }
         },
-    };
-
-    const ctx = document.getElementById('myChart2').getContext('2d');
-    new Chart(ctx, config);
+    });
 }
+
+
+const responses = loadLocalStorageData();
+
+showSummary(responses);
+
+// Os graficos esperam pelo Chart.js (CDN), mas a tabela aparece logo
+window.addEventListener("load", function () {
+    if (responses.length > 0 && typeof Chart !== "undefined") {
+        createDoughnutChart(responses);
+        createSusResponsesChart(responses);
+    }
+});

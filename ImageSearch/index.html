@@ -19,34 +19,39 @@
 <body>
 
     <header class="container">
-        <h1>Image Gallery</h1>
+        <h1 class="mt-4">Image Gallery</h1>
     </header>
 
     <main class="container">
         <section id="tools">
             <form class="form-inline my-4 mb-4 my-lg-0 d-flex">
                 <input id="searchSpace" class="form-control me-2" type="search" placeholder="Search" aria-label="Search" value="">
-                <button id="searchButton" class="btn btn-outline-success" type="button">Search</button>
+                <button id="searchButton" class="btn btn-outline-success" type="submit">Search</button>
             </form>
 
             <div class="btn-group" role="group" aria-label="Color selection">
-                <button type="button" class="btn color" id="color-red" value="red" style="background-color: #CD090C;"></button>
-                <button type="button" class="btn color" id="color-orange" value="orange" style="background-color: #FC940F;"></button>
-                <button type="button" class="btn color" id="color-yellow" value="yellow" style="background-color: #FFFF06;"></button>
-                <button type="button" class="btn color" id="color-green" value="green" style="background-color: #2FCC15;"></button>
-                <button type="button" class="btn color" id="color-teal" value="teal" style="background-color: #2CC1C6;"></button>
-                <button type="button" class="btn color" id="color-blue" value="blue" style="background-color: #0315FF;"></button>
-                <button type="button" class="btn color" id="color-purple" value="purple" style="background-color: #762CA8;"></button>
-                <button type="button" class="btn color" id="color-pink" value="pink" style="background-color: #FC98BF;"></button>
-                <button type="button" class="btn color" id="color-white" value="white" style="background-color: #FFFFFF; border: 1px solid #000;"></button>
-                <button type="button" class="btn color" id="color-gray" value="gray" style="background-color: #999999;"></button>
-                <button type="button" class="btn color" id="color-black" value="black" style="background-color: #000000; color: #FFF;"></button>
-                <button type="button" class="btn color" id="color-brown" value="brown" style="background-color: #88541D;"></button>
+                <button type="button" class="btn color" id="color-red" title="red" aria-label="red" value="red" style="background-color: #CD090C;"></button>
+                <button type="button" class="btn color" id="color-orange" title="orange" aria-label="orange" value="orange" style="background-color: #FC940F;"></button>
+                <button type="button" class="btn color" id="color-yellow" title="yellow" aria-label="yellow" value="yellow" style="background-color: #FFFF06;"></button>
+                <button type="button" class="btn color" id="color-green" title="green" aria-label="green" value="green" style="background-color: #2FCC15;"></button>
+                <button type="button" class="btn color" id="color-teal" title="teal" aria-label="teal" value="teal" style="background-color: #2CC1C6;"></button>
+                <button type="button" class="btn color" id="color-blue" title="blue" aria-label="blue" value="blue" style="background-color: #0315FF;"></button>
+                <button type="button" class="btn color" id="color-purple" title="purple" aria-label="purple" value="purple" style="background-color: #762CA8;"></button>
+                <button type="button" class="btn color" id="color-pink" title="pink" aria-label="pink" value="pink" style="background-color: #FC98BF;"></button>
+                <button type="button" class="btn color" id="color-white" title="white" aria-label="white" value="white" style="background-color: #FFFFFF; border: 1px solid #000;"></button>
+                <button type="button" class="btn color" id="color-gray" title="gray" aria-label="gray" value="gray" style="background-color: #999999;"></button>
+                <button type="button" class="btn color" id="color-black" title="black" aria-label="black" value="black" style="background-color: #000000; color: #FFF;"></button>
+                <button type="button" class="btn color" id="color-brown" title="brown" aria-label="brown" value="brown" style="background-color: #88541D;"></button>
+            </div>
+            <div class="example">
+                <label for="imageExample" class="form-label">Search by example: upload an image, or click a result to find similar ones</label>
+                <input id="imageExample" class="form-control" type="file" accept="image/*">
             </div>
         </section>
 
         <section id="visualization">
-            <canvas id="canvas" width="1280" height="900">
+            <p id="status" role="status">Loading images...</p>
+            <canvas id="canvas" width="1280" height="400">
                 Your browser doesn't recognize the canvas element
             </canvas>
         </section>

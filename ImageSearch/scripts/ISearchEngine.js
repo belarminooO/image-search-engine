@@ -1,555 +1,261 @@
-
-
-import { DatabaseJSON, LocalStorageDatabaseJSON } from "./Database.js";
-import { Picture, ColorHistogram, ColorMoments } from "./Image_Processing.js";
+import { DatabaseJSON } from "./Database.js";
+import { Picture, ColorClassifier, ColorMoments } from "./Image_Processing.js";
 
 /**
  * Represents an Image Search Engine.
+ * Images can be searched by category, by dominant color and by similarity with an example.
  */
 class ISearchEngine {
     /**
-     * Constructs an ISearchEngine instance.
-     * @param {string} dbase - The path to the JSON database file.
+     * @param {string} dbase - The path to the JSON file with the images.
+     * @param {string} descriptors - The path to the JSON file with the color descriptors.
      */
-    constructor(dbase) {
-        // Pool for all pictures, initialized with a size of 5000
-        this.img_paths = new Pool(5000);
-        this.allpictures = new Pool(5000);
-        this.num_Images = 100;
-        // Color information for color histogram
-        this.colors = ["red", "orange", "yellow", "green", "Blue-green", "blue", "purple", "pink", "white", "grey", "black", "brown"];
-        // Color components for Red, Green, Blue in each color
-        this.redColor = [204, 251, 255, 0, 3, 0, 118, 255, 255, 153, 0, 136];
-        this.greenColor = [0, 148, 255, 204, 192, 0, 44, 152, 255, 153, 0, 84];
-        this.blueColor = [0, 11, 0, 0, 198, 255, 167, 191, 255, 153, 0, 24];
-
-        // Categories for classification used in the search
-        this.categories = [
-            "burj khalifa",
-            "chichen itza",
-            "christ the reedemer",
-            "eiffel tower",
-            "great wall of china",
-            "machu pichu",
-            "pyramids of giza",
-            "roman colosseum",
-            "statue of liberty",
-            "stonehenge",
-            "taj mahal",
-            "venezuela angel falls"
-        ];
-
-        // Database and JSON file information
+    constructor(dbase, descriptors) {
         this.jsonFile = dbase;
-        this.db = new DatabaseJSON(); // Instance of the DatabaseJSON class
-        this.lsDb = new LocalStorageDatabaseJSON(); // Instance of the LocalStorageDatabaseJSON class
+        this.descriptorsFile = descriptors;
+        this.jsonData = { images: [] };
+        this.db = new DatabaseJSON();
 
-        // Number of images per category for image processing
-        this.numImages = 1;
-        // Number of images to show in canvas as a search result
+        // Pictures shown in the canvas
+        this.allpictures = new Pool(5000);
         this.numShownPic = 30;
+        this.total = 0;
 
-        // Image dimensions for rendering
+        // Image dimensions and space between images in the grid
         this.imgWidth = 190;
         this.imgHeight = 140;
+        this.margin = 25;
 
-        // Reference to the canvas for rendering images
+        // Size of the invisible canvas used to compute the descriptor of an example
+        this.descriptorSize = 96;
+
         this.viewCanvas = null;
-
-        // Canvas used for image processing (invisible to the user)
-        this.processingCanvas = document.createElement("canvas"); // aqui
-        this.processingCanvas.width = 1920;
-        this.processingCanvas.height = 1080;
+        this.searchNumber = 0;
     }
 
     /**
-     * Initializes the Image Search Engine.
+     * Loads the database and gives a color name to every image.
      * @param {HTMLCanvasElement} cnv - The canvas element for image rendering.
-     * @returns {Promise<void>} - A promise that resolves when initialization is complete.
      */
     async init(cnv) {
-        this.viewCanvas = cnv; // Set the reference for the canvas
+        this.viewCanvas = cnv;
 
-        // Load the JSON data from the file
-        this.jsonData = await this.db.loadFile(this.jsonFile);
-        console.log(this.jsonData); // Log the loaded data
+        const [data, descriptors] = await Promise.all([
+            this.db.loadFile(this.jsonFile),
+            this.db.loadFile(this.descriptorsFile)
+        ]);
 
-        // Start processing the database with the loaded data
-        // this.databaseProcessing(this.viewCanvas);
-        this.databaseProcessing(this.processingCanvas);
-
-        //TODO: Later you should switch from the "viewCanvas" to the invisible "processingCanvas".
-        //this.databaseProcessing(this.viewCanvas);
+        this.prepareDatabase(data.images || [], descriptors);
     }
 
     /**
-     * Processes the image database for color histogram and color moments.
-     * @param {HTMLCanvasElement} cnv - The canvas element for image processing.
+     * Joins the images with their color name and normalized descriptor.
+     * @param {Object[]} images - The images of the database.
+     * @param {Object} descriptors - The descriptors, using the image path as key.
      */
-    databaseProcessing(cnv) {
-        console.log("Iniciando processamento do banco de dados...");
-        const h12color = new ColorHistogram(this.redColor, this.greenColor, this.blueColor);
-        const colmoments = new ColorMoments();
+    prepareDatabase(images, descriptors) {
+        const classifier = new ColorClassifier();
 
-        for (let i = 0; i < this.jsonData.images.length; i++) {
-            const imageData = this.jsonData.images[i];
-            const img = new Picture(0, 0, 100, 100, imageData.path, imageData.class);
-            const eventname = "processed_picture_" + img.impath;
-            const eventP = new Event(eventname);
-            this.imageProcessed(img, eventname);
-            // Ouça o evento
-            // document.addEventListener(eventname, () => {
-            //     console.log(`Evento ${eventname} capturado`);
-            //     this.imageProcessed(img, eventname);
-            // });
+        this.jsonData = {
+            images: images.map((image) => ({
+                ...image,
+                colorname: classifier.classify(image.dominantcolor),
+                color_moments: descriptors[image.path] || null
+            }))
+        };
 
-            console.log(`Processando imagem: ${img.impath}`);
-            img.computation(cnv, h12color, colmoments, eventP);
-            console.log(`Evento disparado: ${eventname}`);
+        const withDescriptor = this.jsonData.images.filter((image) => image.color_moments);
 
-            //Verifica se é o último elemento do array
-            if (i === this.jsonData.images.length - 1) {
-                console.log("ULTIMA IMAGEM PROCESSADA CHECKED:", this.jsonData.images.length);
-                console.log("ULTIMA IMAGEM PROCESSADA CHECKED:", img);
-            }
-        }
-        console.log("PROCESSO CONCLUIDO");
-    }
-
-    /**
-     * Handles the image processed event.
-     * @param {Picture} img - The processed image.
-     * @param {string} eventname - The event name.
-     */
-    imageProcessed(img, eventname) {
-        // When the image is processed, this method is called to check if all images are processed.
-        // If all images are processed, save the processed data to localStorage for future queries.
-        console.log("entrouuuuuuuuuuuuu");
-        this.allpictures.insert(img); // Insert the processed image into the pool
-        console.log("Event:\n" + eventname + "Histogram:\n", img.hist, "\nColor Moments:", img.color_moments); // Log the results
-
-        // Check if all images are processed
-        if (this.allpictures.stuff.length >= Math.min(this.jsonData.images.length, this.categories.length * this.numImages)) {
-            console.log("All Images Processed");
-            console.log("debug - chamou o metodo");
-            console.log("=========11111111111111111==============");
-            console.log(this.allpictures);
-            console.log("=======================");
-
-            this.createColorDatabaseLS();
-            // this.createIExampledatabaseLS();
-        }
-    }
-
-    /**
-     * Creates the color database in Local Storage.
-     * This method creates the color query database in localStorage.
-     */
-    createColorDatabaseLS() {
-        const colorButtons = [
-            { name: "red", rgb: [205, 9, 12] },
-            { name: "orange", rgb: [252, 148, 15] },
-            { name: "yellow", rgb: [255, 255, 6] },
-            { name: "green", rgb: [47, 204, 21] },
-            { name: "teal", rgb: [44, 193, 198] },
-            { name: "blue", rgb: [3, 21, 255] },
-            { name: "purple", rgb: [118, 44, 168] },
-            { name: "pink", rgb: [252, 152, 191] },
-            { name: "white", rgb: [255, 255, 255] },
-            { name: "gray", rgb: [153, 153, 153] },
-            { name: "black", rgb: [0, 0, 0] },
-            { name: "brown", rgb: [136, 84, 29] }
-        ];
-    
-        // Objeto para armazenar as imagens organizadas por cor
-        const colorDatabase = {};
-    
-        // Inicializa cada cor com uma lista vazia
-        colorButtons.forEach(button => {
-            colorDatabase[button.name] = [];
+        this.zscore = this.calcZscore(withDescriptor.map((image) => image.color_moments));
+        withDescriptor.forEach((image) => {
+            image.color_moments = this.normalize(image.color_moments);
         });
-    
-        // Itera sobre todas as imagens no JSON
-        this.jsonData.images.forEach(image => {
-            // Obtém a cor dominante da imagem no formato hex (#RRGGBB)
-            const hexColor = image.dominantcolor;
-    
-            // Converte a cor hex para RGB
-            const dominantRGB = this.hexToRGB(hexColor);
-    
-            // Calcula a distância Euclidiana para cada cor dos botões
-            let closestColor = null;
-            let minDistance = Infinity;
-    
-            colorButtons.forEach(button => {
-                const distance = this.calculateEuclideanDistance(dominantRGB, button.rgb);
-                if (distance < minDistance) {
-                    minDistance = distance;
-                    closestColor = button.name;
-                }
-            });
-    
-            // Adiciona a imagem à cor mais próxima
-            colorDatabase[closestColor].push({
-                class: image.class,
-                path: image.path,
-                dominantcolor: closestColor
-            });
-        });
-    
-        // Armazena o banco de dados de cores no localStorage
-        localStorage.setItem("colorDatabase", JSON.stringify(colorDatabase));
-        console.log("Banco de dados de cores criado com sucesso:", colorDatabase);
-    }
-
-
-    /**
-     * Converte uma cor hexadecimal (#RRGGBB) para um array RGB.
-     * @param {string} hex - A cor hexadecimal.
-     * @returns {number[]} - Um array [R, G, B].
-     */
-    hexToRGB(hex) {
-        const bigint = parseInt(hex.slice(1), 16);
-        const r = (bigint >> 16) & 255;
-        const g = (bigint >> 8) & 255;
-        const b = bigint & 255;
-        return [r, g, b];
-    }
-    
-    /**
-     * Calcula a distância Euclidiana entre duas cores RGB.
-     * @param {number[]} rgb1 - O primeiro array RGB [R, G, B].
-     * @param {number[]} rgb2 - O segundo array RGB [R, G, B].
-     * @returns {number} - A distância Euclidiana.
-     */
-    calculateEuclideanDistance(rgb1, rgb2) {
-        return Math.sqrt(
-            Math.pow(rgb1[0] - rgb2[0], 2) +
-            Math.pow(rgb1[1] - rgb2[1], 2) +
-            Math.pow(rgb1[2] - rgb2[2], 2)
-        );
-    }
-    
-
-    /**
-     * Creates the image similarity database in Local Storage.
-     * This method should be implemented later to create the image similarity database.
-     */
-    createIExampledatabaseLS() {
-        // Method to create the JSON database in the localStorage for Image Example queries
-        this.zscoreNormalization(); // Normalize the color moments before saving
-
-        //TODO: Implement this method
     }
 
     /**
-     * Performs z-score normalization on color moments.
-     * This method normalizes the color moments to have zero mean and unit variance.
+     * Computes the mean and the standard deviation of each position of the descriptors.
+     * @param {number[][]} list - The descriptors of all images.
+     * @returns {{mean: number[], std: number[]}}
      */
-    zscoreNormalization() {
-        const overall_mean = []; // Mean for each color moment
-        const overall_std = []; // Standard deviation for each color moment
+    calcZscore(list) {
+        const size = list.length === 0 ? 0 : list[0].length;
+        const mean = [];
+        const std = [];
 
-        // Initialize the mean and std arrays
-        for (let i = 0; i < this.allpictures.stuff[0].color_moments.length; i++) {
-            overall_mean.push(0);
-            overall_std.push(0);
+        for (let j = 0; j < size; j++) {
+            const average = list.reduce((sum, item) => sum + item[j], 0) / list.length;
+            const variance = list.reduce((sum, item) => sum + (item[j] - average) ** 2, 0) / list.length;
+
+            mean.push(average);
+            std.push(Math.sqrt(variance) || 1); // Evita a divisao por zero
         }
 
-        // Compute the mean of the color moments
-        for (let i = 0; i < this.allpictures.stuff.length; i++) {
-            for (let j = 0; j < this.allpictures.stuff[0].color_moments.length; j++) {
-                overall_mean[j] += this.allpictures.stuff[i].color_moments[j];
-            }
-        }
-
-        // Finalize the mean values
-        for (let i = 0; i < this.allpictures.stuff[0].color_moments.length; i++) {
-            overall_mean[i] /= this.allpictures.stuff.length;
-        }
-
-        // Compute the standard deviation of the color moments
-        for (let i = 0; i < this.allpictures.stuff.length; i++) {
-            for (let j = 0; j < this.allpictures.stuff[0].color_moments.length; j++) {
-                overall_std[j] += Math.pow((this.allpictures.stuff[i].color_moments[j] - overall_mean[j]), 2);
-            }
-        }
-
-        // Finalize the standard deviation values
-        for (let i = 0; i < this.allpictures.stuff[0].color_moments.length; i++) {
-            overall_std[i] = Math.sqrt(overall_std[i] / this.allpictures.stuff.length);
-        }
-
-        // Apply z-score normalization to each image's color moments
-        for (let i = 0; i < this.allpictures.stuff.length; i++) {
-            for (let j = 0; j < this.allpictures.stuff[0].color_moments.length; j++) {
-                this.allpictures.stuff[i].color_moments[j] = (this.allpictures.stuff[i].color_moments[j] - overall_mean[j]) / overall_std[j];
-            }
-        }
+        return { mean, std };
     }
 
     /**
-     * Searches images based on a selected color from andatabase.
-     * @param {string} category - The category to search within.
-     * @param {string} color - The selected color.
+     * Applies the z-score normalization, so every position has the same weight in the distance.
      */
-    searchColor(color) {
-        console.log("BUSCA PELA COR");
+    normalize(descriptor) {
+        return descriptor.map((value, j) => (value - this.zscore.mean[j]) / this.zscore.std[j]);
+    }
 
-        // Remove o prefixo '#' antes de buscar no localStorage
-        const normalizedColor = color.startsWith("#") ? color.substring(1).toLowerCase() : color.toLowerCase();
+    /**
+     * Searches images by category and color. Both filters can be used together.
+     * @param {string} category - The category to search. Empty means every category.
+     * @param {string|null} color - The name of the color, or null for any color.
+     */
+    searchKeywords(category, color = null) {
+        this.showResults(this.db.search(category, color, this.jsonData));
+    }
 
-        // Lê o banco de dados de cores
-        let jsonDoc = this.lsDb.read("colorDatabase");
-        console.log("=============");
-        console.log(jsonDoc);
-        console.log("=============");
+    /**
+     * Searches the images most similar to an example.
+     * @param {number[]} descriptor - The normalized descriptor of the example.
+     */
+    searchISimilarity(descriptor) {
+        this.showResults(this.sortbyManhattanDist(descriptor, this.jsonData.images));
+    }
 
-        if (!jsonDoc || !jsonDoc[normalizedColor]) {
-            console.error(`Nenhuma imagem encontrada para a cor: ${color}`);
-            return;
+    /**
+     * Computes the normalized descriptor of an image that is not in the database.
+     * @param {HTMLImageElement} img - The image, already loaded.
+     * @returns {number[]}
+     */
+    describeImage(img) {
+        const cnv = document.createElement("canvas");
+        const ctx = cnv.getContext("2d", { willReadFrequently: true });
+        const size = this.descriptorSize;
+
+        cnv.width = size;
+        cnv.height = size;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, 0, 0, size, size);
+
+        return this.normalize(new ColorMoments().moments(ctx.getImageData(0, 0, size, size)));
+    }
+
+    /**
+     * Calculates the Manhattan distance between two descriptors.
+     */
+    calcManhattanDist(descriptor1, descriptor2) {
+        let manhattan = 0;
+
+        for (let i = 0; i < descriptor1.length; i++) {
+            manhattan += Math.abs(descriptor1[i] - descriptor2[i]);
         }
 
-        let imageList = this.db.search(normalizedColor, jsonDoc, null);
+        return manhattan / descriptor1.length;
+    }
 
-        console.log("Conteúdo de img_paths antes de esvaziar:", this.img_paths.stuff);
-        this.img_paths.emptyPool();
-        console.log("Conteúdo de img_paths depois de esvaziar:", this.img_paths.stuff);
+    /**
+     * Sorts the images by distance to a descriptor. The most similar image comes first.
+     */
+    sortbyManhattanDist(descriptor, list) {
+        return list
+            .filter((image) => image.color_moments)
+            .map((image) => ({ image, distance: this.calcManhattanDist(descriptor, image.color_moments) }))
+            .sort((a, b) => a.distance - b.distance)
+            .map((item) => item.image);
+    }
 
-        this.clearCanvas(this.viewCanvas);
+    /**
+     * Shows the first results in the canvas.
+     * @param {Object[]} images - The images found.
+     */
+    showResults(images) {
+        this.total = images.length;
+        this.allpictures.emptyPool();
 
-        // Insere as imagens filtradas na lista de caminhos de imagem
-        imageList.forEach((element) => {
-            this.img_paths.insert(element);
+        images.slice(0, this.numShownPic).forEach((image) => {
+            this.allpictures.insert(new Picture(0, 0, this.imgWidth, this.imgHeight, image.path, image.class));
         });
 
-        console.log("*******DEBUG IMGPATHS******");
-        console.log("img_paths:", this.img_paths.stuff);
-        console.log("*******DEBUG IMGPATHS******");
-
-        // Atualiza as imagens relevantes e exibe-as
-        this.relevantPictures();
         this.gridView(this.viewCanvas);
     }
 
     /**
-     * Searches images based on keywords.
-     * @param {string} category - The category to search within.
-     * @param {string[]} keywords - An array of keywords to search for.
-     * @returns {Promise<void>} - A promise that resolves when the search is complete.
+     * Calculates the position of each image. The number of columns depends on the canvas width.
+     * @param {number} width - The width of the canvas.
+     * @param {number} total - The number of images.
+     * @returns {{positions: number[][], height: number}}
      */
-    
-    
-    
-    searchKeywords(category, canvas) {
-        // Busca imagens pela categoria
-        const search_query = this.db.search(
-            category,
-            this.jsonData,
-            this.num_Images
-        );
+    gridLayout(width, total) {
+        const cellWidth = this.imgWidth + this.margin;
+        const cellHeight = this.imgHeight + this.margin;
+        const columns = Math.max(1, Math.floor((width - this.margin) / cellWidth));
+        const startX = Math.max(0, (width - columns * cellWidth + this.margin) / 2);
+        const positions = [];
 
-        console.log("*******DEBUG******");
-        console.log("search_query:", search_query); // Print para verificar o conteúdo de search_query
-
-        console.log("*******DEBUG******");
-
-        // Limpa as pools existentes
-        this.img_paths.emptyPool(); // Corrected method name
-        this.allpictures.emptyPool(); // Corrected method name
-
-        // Adiciona os caminhos retornados à pool de img_paths
-        search_query.forEach((element) => {
-            this.img_paths.insert(element);
-        });
-
-        console.log("*******DEBUG IMGPATHS******");
-        console.log("img_paths:", this.img_paths.stuff); // Print para verificar o conteúdo de img_paths
-        console.log("*******DEBUG IMGPATHS******");
-
-        // Atualiza imagens relevantes e exibe no canvas
-        this.relevantPictures();
-        this.gridView(canvas);
-    }
-
-    /**
-     * Searches images based on image similarity.
-     * @param {string} IExample - The example image path.
-     * @param {number} dist - The distance threshold.
-     */
-    searchISimilarity(IExample, dist) {
-        // Method to search images based on image similarities.
-        //TODO: Implement this method
-    }
-
-    /**
-     * Calculates the Manhattan distance between two images based on color moments.
-     * @param {Picture} img1 - The first image.
-     * @param {Picture} img2 - The second image.
-     * @returns {number} - The calculated Manhattan distance.
-     */
-    calcManhattanDist(img1, img2) {
-        //Method to compute the Manhattan difference between 2 images which is one way of measure the similarity between images.
-        let manhattan = 0;
-
-        for (let i = 0; i < img1.color_moments.length; i++) {
-            manhattan += Math.abs(img1.color_moments[i] - img2.color_moments[i]);
+        for (let i = 0; i < total; i++) {
+            positions.push([
+                startX + (i % columns) * cellWidth,
+                this.margin + Math.floor(i / columns) * cellHeight
+            ]);
         }
-        manhattan /= img1.color_moments.length;
-        return manhattan;
+
+        return { positions, height: this.margin + Math.ceil(total / columns) * cellHeight };
     }
 
     /**
-     * Sorts a list of distances by Manhattan distance.
-     * @param {Object[]} list - The list of distances to be sorted. Each item should have a 'distance' property.
-     * This method sorts the list of images based on the Manhattan distance between their color moments.
-     * The lower the distance, the higher the image ranks in the sorted list.
-     */
-    sortbyManhattanDist(list) {
-        // Method to sort images according to the Manhattan distance measure
-        // This will sort the 'list' of distances in ascending order.
-        //TODO: this method should be completed by the students
-    }
-
-    /**
-     * Sorts a list of images based on the number of pixels of a selected color.
-     * @param {number} idxColor - The index of the color in the color array.
-     * @param {Picture[]} list - The list of images to be sorted.
-     * This method sorts the list of images based on the number of pixels in a specific color,
-     * as determined by the histogram at the index `idxColor`. 
-     * The images with the most pixels of the selected color appear first in the sorted list.
-     */
-    sortbyColor(idxColor, list) {
-        // Method to sort images according to the number of pixels of a selected color
-        list.sort(function (a, b) {
-            return b.hist[idxColor] - a.hist[idxColor]; // Sort by the color count in the histogram
-        });
-    }
-
-    /**
-     * Displays images in a grid view on a specified canvas.
+     * Displays the pictures in a grid view on the canvas.
      * @param {HTMLCanvasElement} canvas - The canvas element for rendering the grid view.
-     * This method arranges the images in a grid on the canvas. The number of images per row 
-     * and the layout of the grid should be determined dynamically, depending on the size of the canvas.
-     * It will draw the images in their corresponding positions, creating a visual grid of images.
      */
     gridView(canvas) {
-        let posX = 75; // Starting X position
-        let posY = 30; // Starting Y position
-        let col = 0; // Current column count
-        let maxCol = 5; // Maximum columns per row
+        const pictures = this.allpictures.stuff;
 
-        // Certifique-se de que `this.allpictures.stuff` está definido e contém elementos
-        if (!this.allpictures || !this.allpictures.stuff || this.allpictures.stuff.length === 0) {
-            console.error("allpictures is not initialized or empty.");
-            return;
-        }
+        canvas.width = canvas.parentElement.clientWidth;
 
-        // Loop through the number of images to be shown
-        for (let i = 0; i < Math.min(this.numShownPic, this.allpictures.stuff.length); i++) {
-            if (!this.allpictures.stuff[i]) {
-                console.error(`Image at index ${i} is undefined.`);
-                continue;
-            }
+        const { positions, height } = this.gridLayout(canvas.width, pictures.length);
 
-            this.allpictures.stuff[i].setPosition(posX, posY); // Set position for the image
-            this.allpictures.stuff[i].draw(canvas); // Draw the image on the canvas
-            col++; // Increment column count
-            posX += 215; // Move to the next X position
-            if (col === maxCol) { // Check if max columns reached
-                posY += 175; // Move to the next row
-                posX = 75; // Reset X position
-                col = 0; // Reset column count
-            }
-        }
-    }
+        canvas.height = height; // Mudar o tamanho tambem limpa o canvas
+        canvas.dataset.search = ++this.searchNumber;
 
-    relevantPictures() {
-        this.allpictures.emptyPool(); // Limpa apenas se necessário
-
-        for (let i = 0; i < this.img_paths.stuff.length; i++) {
-            let img = new Picture(
-                0,
-                0,
-                this.imgWidth,
-                this.imgHeight,
-                this.img_paths.stuff[i],
-                "create"
-            );
-            this.allpictures.insert(img);
-        }
-
-        console.log("*******DEBUG ALLPICTURES******");
-        console.log("allpictures:", this.allpictures.stuff);
-        console.log("*******DEBUG ALLPICTURES******");
-
-        this.img_paths.emptyPool(); // Limpa após transferir
+        pictures.forEach((picture, i) => {
+            picture.setPosition(...positions[i]);
+            picture.draw(canvas);
+        });
     }
 
     /**
-     * Clears the canvas and draws a rectangle.
-     * @param {HTMLCanvasElement} canvas - The canvas element to clear.
+     * Finds the picture in a position of the canvas.
+     * @returns {Picture|undefined}
      */
-    clearCanvas(canvas) {
-        const ctx = canvas.getContext("2d");
-        ctx.clearRect(0, 0, canvas.width, canvas.height); // Limpa o canvas
-        ctx.fillStyle = "white"; // Define a cor do retângulo
-        ctx.fillRect(0, 0, canvas.width, canvas.height); // Desenha um retângulo branco
+    pictureAt(mx, my) {
+        return this.allpictures.stuff.find((picture) => picture.mouseOver(mx, my));
     }
 }
 
 /**
- * Represents a Pool that manages a collection of objects.
- * This class allows inserting, removing, and emptying objects from the pool,
- * ensuring that the pool does not exceed its maximum capacity.
+ * Represents a Pool that manages a collection of objects with a maximum size.
  */
 class Pool {
     /**
-     * Constructs a Pool instance with a specified maximum size.
-     * @param {number} maxSize - The maximum size of the pool. 
-     * The pool will not accept more objects than this limit.
+     * @param {number} maxSize - The maximum size of the pool.
      */
     constructor(maxSize) {
-        this.size = maxSize; // Maximum size of the pool, limits the number of objects
-        this.stuff = []; // Collection of objects currently stored in the pool
+        this.size = maxSize;
+        this.stuff = [];
     }
 
     /**
      * Inserts an object into the pool if there is available space.
-     * If the pool is full, it alerts the user that no more objects can be added.
      * @param {*} obj - The object to be inserted into the pool.
      */
     insert(obj) {
         if (this.stuff.length < this.size) {
-            this.stuff.push(obj); // Insert the object into the pool if space is available
+            this.stuff.push(obj);
         } else {
             alert("The application is full: there isn't more memory space to include objects");
-            // Alert the user if the pool has reached its maximum capacity
         }
     }
 
     /**
-     * Removes an object from the pool if there are objects present.
-     * If the pool is empty, it alerts the user that there are no objects to remove.
-     */
-    remove() {
-        if (this.stuff.length !== 0) {
-            this.stuff.pop(); // Remove the last object added to the pool
-        } else {
-            alert("There aren't objects in the application to delete");
-            // Alert the user if the pool is empty and there are no objects to remove
-        }
-    }
-
-    /**
-     * Empties the entire pool by removing all objects.
-     * This method repeatedly calls remove() until the pool is empty.
+     * Empties the entire pool.
      */
     emptyPool() {
-        while (this.stuff.length > 0) {
-            this.remove(); // Remove objects until the pool is empty
-        }
+        this.stuff = [];
     }
 }
 
-export { ISearchEngine, Pool }
+export { ISearchEngine, Pool };
