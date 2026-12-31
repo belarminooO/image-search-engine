@@ -30,3 +30,13 @@ test("ignores localStorage keys that are not responses", () => {
     assert.equal(averageSus(responses), 50);
     assert.equal(averageSus([]), null);
 });
+
+test("every SUS question has the values 1 to 5, in order", () => {
+    const html = readFileSync(new URL("../ImageSearch/questionnaire_p3.html", import.meta.url), "utf8");
+
+    for (let i = 1; i <= 10; i++) {
+        const options = html.match(new RegExp(`<input[^>]*name="RadioP3p${i}"[^>]*>`, "g"));
+        const values = options.map((option) => (option.match(/value\s*=\s*"(\d)"/) || [])[1]);
+        assert.deepEqual(values, ["1", "2", "3", "4", "5"], `question ${i}`);
+    }
+});

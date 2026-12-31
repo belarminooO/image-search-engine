@@ -47,22 +47,20 @@
 <!-- ABOUT THE PROJECT -->
 ## About The Project
 
+**Image Search Engine** finds photos by what they show. A normal search looks at names and labels. This one also looks at the **pixels**: it can find the photos where blue is dominant or, given one photo, the thirty that look most like it.
+
+The collection has 1,200 photos of 12 famous landmarks, from the Taj Mahal to the Statue of Liberty. A Python script analyses every photo once and saves 54 numbers that describe its colours by region. After that, all the work happens in the browser with plain JavaScript: there is no server application and no external search service.
+
+The project was developed from scratch in **2024/25** for the *Multimedia Content Production (Produção de Conteúdos Multimédia)* course at **[ISEL (Instituto Superior de Engenharia de Lisboa)](https://www.isel.pt/)**, in collaboration with **Tiago Chinita**. It also includes a usability study, with a questionnaire and a results page to evaluate the interface with real users.
+
 <div align="center">
-  <a href="preview/demo.mp4"><img src="preview/demo.gif" alt="Image search demo" width="800"></a>
+  <a href="preview/demo.mp4"><img src="preview/demo.webp" alt="Image search by category, colour and similarity" width="800"></a>
   <br>
   <a href="preview/demo.mp4">Click here to watch/download the video demo »</a>
 </div>
 
-This repository contains **Image Search Engine**, an academic project developed from scratch in **2024/25** for the *Multimedia Content Production (Produção de Conteúdos Multimédia)* course at **[ISEL (Instituto Superior de Engenharia de Lisboa)](https://www.isel.pt/)**, in collaboration with **Tiago Chinita**.
-
-The primary goal of this project is to build a content-based image search engine: it looks at the pixels of each photo, and not only at its labels.
-
 > [!NOTE]
 > The project was revised after the course. Colour detection now uses hue, similarity search was completed, and automated tests were added.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
----
 
 ### Built With
 
@@ -83,28 +81,39 @@ The primary goal of this project is to build a content-based image search engine
 **Category Search:** 12 landmarks with 100 photos each.
 
 <div align="center">
-  <img src="preview/category-search.png" alt="Results for "taj mahal"" width="800">
+  <img src="preview/category-search.jpg" alt="Results for taj mahal" width="800">
   <br>
-  <em>Results for "taj mahal"</em>
+  <em>Results for taj mahal</em>
 </div>
 
-**Colour Search:** finds photos by dominant colour, alone or together with a category.
+**Colour Search:** 12 colours, alone or together with a category.
 
 <div align="center">
-  <img src="preview/color-search.png" alt="Photos where blue is dominant" width="800">
+  <img src="preview/color-search.jpg" alt="Photos where blue is dominant" width="800">
   <br>
   <em>Photos where blue is dominant</em>
 </div>
 
-**Similar Images:** click any photo to get the 30 most similar ones.
+**Similar Images:** click any photo to get the 30 most similar ones, or upload your own image as the example.
 
 <div align="center">
-  <img src="preview/similar-images.png" alt="Images most similar to the selected photo" width="800">
+  <img src="preview/similar-images.jpg" alt="Images most similar to the selected photo" width="800">
   <br>
   <em>Images most similar to the selected photo</em>
 </div>
 
-**Usability Study:** a built-in questionnaire measures the interface with the System Usability Scale (SUS) and shows the results in charts.
+**Usability Study:** a built-in questionnaire measures the interface with the System Usability Scale (SUS), shows the results in charts and exports the answers.
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center"><img src="preview/home.png" alt="Home page" width="390"><br><em>Home page</em></td>
+      <td align="center"><img src="preview/questionnaire.png" alt="Usability questionnaire" width="390"><br><em>Usability questionnaire</em></td>
+    </tr>
+  </table>
+</div>
+
+**Fast in the Browser:** the descriptors are calculated in advance, so a search compares numbers and does not download the whole collection.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -139,6 +148,8 @@ The descriptors are calculated once, in advance, so a search does not download t
 * **Colour spaces matter:** hue separates colours much better than fixed RGB distances.
 * **Precompute the expensive part:** a file of about 400 KB replaces the analysis of 1,200 images on every search.
 * **Asynchronous drawing:** results from an old search must be ignored when a newer one has started.
+* **Similar is a definition:** the engine compares colours and their position, so two different monuments under the same sky can be neighbours.
+* **Test the interface with people:** a feature that is obvious to the author may be invisible to a new user.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
