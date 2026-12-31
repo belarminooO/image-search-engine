@@ -10,9 +10,9 @@
     <a href="#about-the-project"><strong>Explore the Documentation »</strong></a>
     <br />
     <br />
-    <a href="https://github.com/belarminooO/LAST-DANCE-2/issues">Report Bug</a>
+    <a href="https://github.com/belarminooO/image-search-engine/issues">Report Bug</a>
     ·
-    <a href="https://github.com/belarminooO/LAST-DANCE-2/issues">Request Feature</a>
+    <a href="https://github.com/belarminooO/image-search-engine/issues">Request Feature</a>
   </p>
 </div>
 
@@ -157,8 +157,8 @@ The descriptors are calculated once, in advance, so a search does not download t
 
 1. Clone the repository
    ```bash
-   git clone https://github.com/belarminooO/LAST-DANCE-2.git
-   cd LAST-DANCE-2
+   git clone https://github.com/belarminooO/image-search-engine.git
+   cd image-search-engine
    ```
 2. Start the application
    ```bash
@@ -191,7 +191,7 @@ Open `http://localhost:8000/index.html`. Then:
 
 Belarmino Sacate - [LinkedIn Profile](https://www.linkedin.com/in/belarmino-sacate-1b830037b/) - [GitHub Profile](https://github.com/belarminooO)
 
-Project Link: [https://github.com/belarminooO/LAST-DANCE-2](https://github.com/belarminooO/LAST-DANCE-2)
+Project Link: [https://github.com/belarminooO/image-search-engine](https://github.com/belarminooO/image-search-engine)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
